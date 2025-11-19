@@ -279,8 +279,7 @@ build {
 
 // Configuring tests
 tasks.test {
-    systemProperty "ballerina.home", Paths.get(System.getenv("BALLERINA_HOME")).resolve("distributions")
-            .resolve("ballerina-${ballerinaLangVersion}").toString()
+    systemProperty 'ballerina.home', System.getenv("BALLERINA_HOME")
 
     useTestNG() {
         suites 'src/test/resources/testng.xml'
