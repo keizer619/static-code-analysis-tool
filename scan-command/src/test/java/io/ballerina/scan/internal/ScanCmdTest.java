@@ -357,6 +357,23 @@ public class ScanCmdTest extends BaseTest {
         Assert.assertEquals(result, expected);
     }
 
+    @Test(description = "test scan command with include rules flag")
+    void testScanCommandInWorkspace() throws IOException {
+        Path ballerinaProject = testResources.resolve("test-resources").resolve("workspace-project");
+        System.setProperty("user.dir", ballerinaProject.toString());
+        ScanCmd scanCmd = new ScanCmd(printStream);
+        String[] args = {"--include-rules=ballerina:1"};
+        new CommandLine(scanCmd).parseArgs(args);
+        scanCmd.execute();
+        System.setProperty("user.dir", userDir);
+        String result = Files.readString(ballerinaProject.resolve("target").resolve("report")
+                        .resolve("scan_results.json"), StandardCharsets.UTF_8)
+                .replace(WINDOWS_LINE_SEPARATOR, LINUX_LINE_SEPARATOR);
+        String expected = getExpectedOutput("workspace-issues.txt").replaceAll("<ABS_SOURCE_ROOT>",
+                ballerinaProject.toAbsolutePath().toString());
+        Assert.assertEquals(result, expected);
+    }
+
     @Test(description = "test scan command with exclude rules flag")
     void testScanCommandWithExcludeRulesFlag() throws IOException {
         Path ballerinaProject = testResources.resolve("test-resources")

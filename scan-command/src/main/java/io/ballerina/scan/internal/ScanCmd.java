@@ -19,6 +19,8 @@
 package io.ballerina.scan.internal;
 
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import io.ballerina.cli.BLauncherCmd;
 import io.ballerina.projects.Project;
 import io.ballerina.projects.ProjectKind;
@@ -113,7 +115,7 @@ public class ScanCmd implements BLauncherCmd {
     private List<String> platforms = new ArrayList<>();
 
     private final List<Rule> allRules = new ArrayList<>();
-    private final List<Issue> issues;
+    private final List<Issue> allIssues;
 
     public ScanCmd() {
         this(System.out);
@@ -122,7 +124,7 @@ public class ScanCmd implements BLauncherCmd {
     ScanCmd(PrintStream outputStream) {
         this.projectPath = Paths.get(System.getProperty(ProjectConstants.USER_DIR));
         this.outputStream = outputStream;
-        this.issues = new ArrayList<>();
+        this.allIssues = new ArrayList<>();
     }
 
     protected ScanCmd(
@@ -148,7 +150,7 @@ public class ScanCmd implements BLauncherCmd {
         this.includeRules.addAll(includeRules.stream().map(Rule::id).toList());
         this.excludeRules.addAll(excludeRules.stream().map(Rule::id).toList());
         this.platforms.addAll(platforms);
-        this.issues = new ArrayList<>();
+        this.allIssues = new ArrayList<>();
     }
 
     @Override
@@ -214,7 +216,7 @@ public class ScanCmd implements BLauncherCmd {
             outputStream.println("\t" + jsonReportPath.toUri());
             outputStream.println();
             if (scanReport) {
-                Path scanReportPath = ScanUtils.generateScanReport(issues, project.get(), targetDir);
+                Path scanReportPath = ScanUtils.generateScanReport(allIssues, project.get(), targetDir);
                 outputStream.println();
                 outputStream.println("View scan report at:");
                 outputStream.println("\t" + scanReportPath.toUri() + System.lineSeparator());
@@ -230,8 +232,8 @@ public class ScanCmd implements BLauncherCmd {
     }
 
     private String accumulateWorkspaceReports(List<BuildProject> topologicallySortedList) {
-        Gson gson = new Gson();
-        List<Object> allIssues = new ArrayList<>();
+        Gson gson = new GsonBuilder().setPrettyPrinting().create();
+        JsonArray allIssuesArray = new JsonArray();
 
         for (BuildProject buildProject : topologicallySortedList) {
             try {
@@ -239,9 +241,9 @@ public class ScanCmd implements BLauncherCmd {
                         .resolve(Constants.RESULTS_JSON_FILE);
                 if (Files.exists(reportPath)) {
                     String content = Files.readString(reportPath, StandardCharsets.UTF_8);
-                    Object[] issuesArray = gson.fromJson(content, Object[].class);
+                    JsonArray issuesArray = gson.fromJson(content, JsonArray.class);
                     if (issuesArray != null) {
-                        allIssues.addAll(Arrays.asList(issuesArray));
+                        issuesArray.forEach(allIssuesArray::add);
                     }
                 }
             } catch (IOException e) {
@@ -309,7 +311,7 @@ public class ScanCmd implements BLauncherCmd {
             return;
         }
 
-        issues.addAll(projectAnalyzer.analyze(coreRules));
+        List<Issue> issues = projectAnalyzer.analyze(coreRules);
         issues.addAll(projectAnalyzer.runExternalAnalyzers(externalAnalyzers));
 
         if (!includeRules.isEmpty()) {
@@ -318,6 +320,8 @@ public class ScanCmd implements BLauncherCmd {
         if (!excludeRules.isEmpty()) {
             issues.removeIf(issue -> excludeRules.contains(issue.rule().id()));
         }
+
+        allIssues.addAll(issues);
 
         if (platforms.isEmpty() && !platformTriggered) {
             boolean isSarifFormat = ReportFormat.SARIF.equals(format);
