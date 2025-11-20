@@ -280,7 +280,7 @@ build {
 // Configuring tests
 tasks.test {
     // set ballerina home is env var is set
-    def ballerinaHome = System.getenv("BALLERINA_HOME")
+    def ballerinaHome = Paths.get(System.getenv("BALLERINA_HOME")).resolve("distributions")
     if (ballerinaHome != null) {
         systemProperty 'ballerina.home', ballerinaHome
     } else {
